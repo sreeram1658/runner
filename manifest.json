@@ -1,6 +1,6 @@
 {
-  "name": "1K Runner",
-  "short_name": "1K Runner",
+  "name": "Runner",
+  "short_name": "Runner",
   "description": "GPS running companion with voice lap splits",
   "start_url": "./",
   "scope": "./",

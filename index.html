@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b0f14">
-<title>1K Runner</title>
+<title>Runner</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -93,7 +93,7 @@ tr.fast td{color:var(--accent);font-weight:700}
 </head>
 <body>
 <header>
-  <h1><b>1K</b> RUNNER</h1>
+  <h1><b>RUN</b>NER</h1>
   <span id="gps" class="pill off">GPS OFF</span>
 </header>
 
@@ -680,7 +680,7 @@ $('#gmapBtn').onclick = () => {
 $('#gpxBtn').onclick = () => {
   const r = curRec, iso = s => new Date(r.date + s * 1000).toISOString();
   const pts = r.pts.map(p => `<trkpt lat="${p[0]}" lon="${p[1]}"><time>${iso(p[2])}</time></trkpt>`).join('\n');
-  const gpx = `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="1K Runner" xmlns="http://www.topografix.com/GPX/1/1">\n<metadata><time>${iso(0)}</time></metadata>\n<trk><name>1K Runner ${new Date(r.date).toLocaleDateString('en-IN')}</name><type>running</type><trkseg>\n${pts}\n</trkseg></trk></gpx>`;
+  const gpx = `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Runner" xmlns="http://www.topografix.com/GPX/1/1">\n<metadata><time>${iso(0)}</time></metadata>\n<trk><name>Runner ${new Date(r.date).toLocaleDateString('en-IN')}</name><type>running</type><trkseg>\n${pts}\n</trkseg></trk></gpx>`;
   download(`run-${new Date(r.date).toISOString().slice(0, 10)}.gpx`, gpx, 'application/gpx+xml');
 };
 $('#delBtn').onclick = () => {
@@ -710,7 +710,7 @@ $('#csvBtn').onclick = () => {
     if (!r.splits.length) rows.push([...base, '', '', '', '']);
     r.splits.forEach(s => rows.push([...base, s.n + (s.partial ? '*' : ''), (s.d / 1000).toFixed(3), fmtTime(s.t), fmtPace(s.t / (s.d / 1000))]));
   });
-  download('1k-runner-history.csv', rows.map(r => r.join(',')).join('\n'), 'text/csv');
+  download('runner-history.csv', rows.map(r => r.join(',')).join('\n'), 'text/csv');
 };
 
 /* ---------- settings ---------- */
