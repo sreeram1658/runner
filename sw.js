@@ -1,5 +1,5 @@
 // Runner service worker — bump VERSION after each update you push
-const VERSION = 'r1k-v6';
+const VERSION = 'r1k-v7';
 const CORE = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -40,4 +40,12 @@ self.addEventListener('fetch', e => {
       return res;
     }))
   );
+});
+
+// tap the run notification -> bring the app back to the front
+self.addEventListener('notificationclick', e => {
+  e.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then(cs => {
+    for (const c of cs) if ('focus' in c) return c.focus();
+    return clients.openWindow('./');
+  }));
 });

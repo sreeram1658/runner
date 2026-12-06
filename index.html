@@ -197,6 +197,7 @@ tr.fast td{color:var(--accent);font-weight:700}
         <select id="sTimeAnn"><option value="0">Off</option><option value="5">Every 5 min</option><option value="10">Every 10 min</option></select></div>
       <div class="set"><div><span>Voice accent</span></div>
         <select id="sLang"><option value="en-IN">English (India)</option><option value="en-GB">English (UK)</option><option value="en-US">English (US)</option></select></div>
+      <div class="set"><div><span>Lock-screen notification</span><em>Distance, time and pace while you run</em></div><label class="sw"><input type="checkbox" id="sNotif"><i></i></label></div>
       <div class="set"><div><span>Keep screen awake</span><em>Most reliable tracking; more battery</em></div><label class="sw"><input type="checkbox" id="sWake"><i></i></label></div>
       <div class="set"><div><span>GPS accuracy filter</span><em>Ignore fixes worse than this</em></div>
         <select id="sAcc"><option value="20">20 m (strict)</option><option value="35">35 m</option><option value="50">50 m (loose)</option></select></div>
@@ -224,7 +225,7 @@ const LS = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } },
   del(k) { try { localStorage.removeItem(k); } catch (e) {} }
 };
-const DEF = { coach: true, nudge: '15', race: '10000', customRace: 10, goals: {}, lap: '1000', customLap: 1000, voice: true, timeAnn: '0', lang: 'en-IN', wake: false, maxAcc: '35' };
+const DEF = { notif: true, coach: true, nudge: '15', race: '10000', customRace: 10, goals: {}, lap: '1000', customLap: 1000, voice: true, timeAnn: '0', lang: 'en-IN', wake: false, maxAcc: '35' };
 let S = Object.assign({}, DEF, LS.get('r1k_settings', {}));
 const saveS = (msg) => { const ok = LS.set('r1k_settings', S); if (typeof toast === 'function') toast(ok ? (msg || 'Saved ✓') : 'Could not save settings'); return ok; };
 const lapMeters = () => S.lap === 'custom' ? Math.max(100, +S.customLap || 1000) : +S.lap;
@@ -334,6 +335,7 @@ function onPos(p) {
   checkLaps(d0, e0, run.dist, pt.el);
   coachKmMarks(d0, e0, run.dist, pt.el);
   coachNudge();
+  runNotif();
 }
 
 /* ---------- race pace coach ---------- */
@@ -436,6 +438,34 @@ function coachNudge() {
   else if (k <= zone(run.race).z && p < tgt - 20 && run.easeKm !== k) { run.easeKm = k; run.lastNudgeD = run.dist; speak(`Ease off. ${sayPace(p)} is too quick this early. Hold ${sayPace(tgt)}.`); }
 }
 
+/* ---------- lock-screen notification ---------- */
+let notifOk = ('Notification' in window) && Notification.permission === 'granted', lastNotif = 0;
+async function askNotif() {
+  if (!S.notif || !('Notification' in window)) return;
+  if (Notification.permission === 'default') { try { await Notification.requestPermission(); } catch (e) {} }
+  notifOk = Notification.permission === 'granted';
+  if (Notification.permission === 'denied') toast('Notifications blocked — allow them in Chrome site settings');
+}
+async function swReg() { try { return 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : null; } catch (e) { return null; } }
+async function runNotif(force) {
+  if (!S.notif || !notifOk || !run) return;
+  if (!force && Date.now() - lastNotif < 5000) return;
+  lastNotif = Date.now();
+  const reg = await swReg(); if (!reg) return;
+  const el = elapsed(run), d = run.dist;
+  let body = `${fmtTime(el)} · ${d >= 20 ? fmtPace(el / (d / 1000)) : '--:--'} /km avg`;
+  if (S.coach && run.race && d >= 200 && !run.tGoal) {
+    const dl = coachDelta(run, el);
+    body += Math.abs(dl) < 5 ? ' · on plan' : ` · ${fmtTime(Math.abs(dl))} ${dl > 0 ? 'ahead' : 'behind'}`;
+  }
+  const title = `${run.status === 'paused' ? '⏸ Paused · ' : '🏃 '}${kmStr(d)} km`;
+  try { await reg.showNotification(title, { body, tag: 'runner-live', renotify: false, silent: true, requireInteraction: true, icon: 'icon-192.png', badge: 'icon-192.png' }); } catch (e) {}
+}
+async function clearNotif() {
+  const reg = await swReg(); if (!reg) return;
+  try { (await reg.getNotifications({ tag: 'runner-live' })).forEach(n => n.close()); } catch (e) {}
+}
+
 /* ---------- run state ---------- */
 let run = LS.get('r1k_active', null);
 function elapsed(r = run, now = Date.now()) {
@@ -452,6 +482,7 @@ function checkLaps(d0, e0, d1, e1) {
     run.splits.push({ n, d: run.lapDist, t: lt });
     run.lapStartDist = target; run.lapStartEl = eAt;
     announceLap(n, target, lt);
+    lastNotif = 0;
   }
 }
 function announceLap(n, total, lt) {
@@ -477,14 +508,15 @@ function startRun() {
           tier: 0, coachKm: 0, lastNudgeD: 0, nudged: false, tGoal: null, race: raceFromSettings() };
   rejects = 0;
   reqWake(); speak('Run started.'); saveActive(); render();
+  askNotif().then(() => runNotif(true));
 }
 function pauseRun() {
   run.segs[run.segs.length - 1][1] = Date.now();
-  run.status = 'paused'; speak('Paused.'); relWake(); saveActive(); render();
+  run.status = 'paused'; speak('Paused.'); relWake(); saveActive(); render(); runNotif(true);
 }
 function resumeRun() {
   run.segs.push([Date.now(), null]); run.status = 'running'; run.last = null; rejects = 0;
-  startWatch(); reqWake(); speak('Resumed.'); saveActive(); render();
+  startWatch(); reqWake(); speak('Resumed.'); saveActive(); render(); runNotif(true);
 }
 function finishRun() {
   if (!confirm('Finish this run?')) return;
@@ -494,7 +526,7 @@ function finishRun() {
   const rem = run.dist - run.lapStartDist;
   if (rem >= 50) run.splits.push({ n: run.splits.length + 1, d: rem, t: Math.max(0, el - run.lapStartEl), partial: true });
   const rec = { id: run.id, date: run.startedAt, dist: run.dist, time: el, lapDist: run.lapDist, splits: run.splits, pts: compress(run), tGoal: run.tGoal || null, race: run.race, tier: run.tier || 0 };
-  LS.del('r1k_active'); relWake();
+  LS.del('r1k_active'); relWake(); clearNotif();
   speak(`Run finished. ${(run.dist / 1000).toFixed(2)} kilometres in ${sayTime(el)}.`);
   run = null;
   if (navigator.geolocation && watchId !== null) { navigator.geolocation.clearWatch(watchId); watchId = null; updateGps(); }
@@ -718,13 +750,14 @@ function loadSettingsUI() {
   $('#sLap').value = S.lap; $('#sCustom').value = S.customLap; $('#customRow').style.display = S.lap === 'custom' ? '' : 'none';
   $('#sVoice').checked = S.voice; $('#sTimeAnn').value = S.timeAnn; $('#sLang').value = S.lang;
   $('#sWake').checked = S.wake; $('#sAcc').value = S.maxAcc;
-  $('#sCoach').checked = S.coach; $('#sNudge').value = S.nudge;
+  $('#sNotif').checked = S.notif; $('#sCoach').checked = S.coach; $('#sNudge').value = S.nudge;
   $('#sRace').value = S.race; $('#sCustomRace').value = S.customRace; $('#customRaceRow').style.display = S.race === 'custom' ? '' : 'none';
   const g = goalsNow(); ['#sG1', '#sG2', '#sG3'].forEach((id, i) => $(id).value = fmtGoal(g[i]));
   renderPlanNote();
 }
 $('#sLap').onchange = e => { S.lap = e.target.value; saveS(); loadSettingsUI(); if (!run) render(); };
 $('#sCustom').onchange = e => { S.customLap = Math.max(100, +e.target.value || 1000); saveS(); loadSettingsUI(); if (!run) render(); };
+$('#sNotif').onchange = async e => { S.notif = e.target.checked; saveS(); if (S.notif) { await askNotif(); runNotif(true); } else clearNotif(); };
 $('#sCoach').onchange = e => { S.coach = e.target.checked; saveS(); render(); };
 $('#sNudge').onchange = e => { S.nudge = e.target.value; saveS(); };
 $('#sRace').onchange = e => { S.race = e.target.value; saveS(); loadSettingsUI(); render(); };
@@ -776,6 +809,7 @@ setInterval(() => {
       if (m > 0 && m % every === 0 && m !== run.lastTimeAnn) { run.lastTimeAnn = m; speak(`${sayTime(m * 60)}. ${(run.dist / 1000).toFixed(2)} kilometres.`); }
     }
     if (Date.now() - lastSave > 5000) saveActive();
+    runNotif();
   }
   updateGps();
   if ($('#v-run').classList.contains('on')) render();
