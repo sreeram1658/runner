@@ -1,5 +1,5 @@
 // 1K Runner service worker — bump VERSION after each update you push
-const VERSION = 'r1k-v3';
+const VERSION = 'r1k-v5';
 const CORE = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {

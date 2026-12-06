@@ -62,8 +62,8 @@ nav button.on{color:var(--accent)}
 .set{display:flex;justify-content:space-between;align-items:center;padding:14px 0;border-bottom:1px solid var(--line);gap:12px}
 .set:last-child{border-bottom:0}
 .set span{font-weight:600}.set em{display:block;font-style:normal;font-size:12px;color:var(--muted);font-weight:400;margin-top:2px}
-select,input[type=number]{background:var(--card2);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:9px 10px;font:inherit;font-size:14px}
-input[type=number]{width:90px}
+select,input[type=number],input.gin{background:var(--card2);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:9px 10px;font:inherit;font-size:14px}
+input[type=number],input.gin{width:90px}
 .sw{position:relative;width:48px;height:28px;flex:none}
 .sw input{opacity:0;width:0;height:0}
 .sw i{position:absolute;inset:0;background:var(--line);border-radius:99px;transition:.2s}
@@ -187,9 +187,9 @@ tr.fast td{color:var(--accent);font-weight:700}
       <div class="set"><div><span>Race distance</span></div>
         <select id="sRace"><option value="5000">5K</option><option value="10000">10K</option><option value="21097">Half (21.1K)</option><option value="42195">Marathon (42.2K)</option><option value="custom">Custom</option></select></div>
       <div class="set" id="customRaceRow" style="display:none"><div><span>Custom distance (km)</span></div><input type="number" id="sCustomRace" min="1" step="0.1"></div>
-      <div class="set"><div><span>Realistic goal</span><em>Minutes — coach starts here</em></div><input type="number" id="sG1" min="5" step="0.5"></div>
-      <div class="set"><div><span>Target goal</span><em>Minutes</em></div><input type="number" id="sG2" min="5" step="0.5"></div>
-      <div class="set"><div><span>Dream goal</span><em>Minutes</em></div><input type="number" id="sG3" min="5" step="0.5"></div>
+      <div class="set"><div><span>Realistic goal</span><em>Coach starts here · e.g. 2:30 or 35</em></div><input type="text" inputmode="decimal" class="gin" id="sG1" placeholder="h:mm"></div>
+      <div class="set"><div><span>Target goal</span><em>A bit faster · e.g. 2:30 or 35</em></div><input type="text" inputmode="decimal" class="gin" id="sG2" placeholder="h:mm"></div>
+      <div class="set"><div><span>Dream goal</span><em>Max 25% faster than realistic (5K: 30%)</em></div><input type="text" inputmode="decimal" class="gin" id="sG3" placeholder="h:mm"></div>
       <div class="set"><div><span>"Pick it up" trigger</span><em>Last 500 m slower than target by</em></div>
         <select id="sNudge"><option value="5">5 s/km</option><option value="10">10 s/km</option><option value="15">15 s/km</option></select></div>
       <div class="set"><div><span>Voice announcements</span><em>Lap number and lap time</em></div><label class="sw"><input type="checkbox" id="sVoice"><i></i></label></div>
@@ -224,9 +224,9 @@ const LS = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } },
   del(k) { try { localStorage.removeItem(k); } catch (e) {} }
 };
-const DEF = { coach: true, nudge: '15', race: '10000', customRace: 10, g1: 65, g2: 60, g3: 57, lap: '1000', customLap: 1000, voice: true, timeAnn: '0', lang: 'en-IN', wake: false, maxAcc: '35' };
+const DEF = { coach: true, nudge: '15', race: '10000', customRace: 10, goals: {}, lap: '1000', customLap: 1000, voice: true, timeAnn: '0', lang: 'en-IN', wake: false, maxAcc: '35' };
 let S = Object.assign({}, DEF, LS.get('r1k_settings', {}));
-const saveS = () => LS.set('r1k_settings', S);
+const saveS = (msg) => { const ok = LS.set('r1k_settings', S); if (typeof toast === 'function') toast(ok ? (msg || 'Saved ✓') : 'Could not save settings'); return ok; };
 const lapMeters = () => S.lap === 'custom' ? Math.max(100, +S.customLap || 1000) : +S.lap;
 
 const pad = n => String(n).padStart(2, '0');
@@ -338,14 +338,36 @@ function onPos(p) {
 
 /* ---------- race pace coach ---------- */
 const RACES = { '5000': ['5K', '5 K'], '10000': ['10K', '10 K'], '21097': ['HALF', 'Half marathon'], '42195': ['MARATHON', 'Marathon'] };
+// default goals (minutes): realistic / target / dream
+const DEF_GOALS = { '5000': [35, 30, 25], '10000': [70, 65, 60], '21097': [150, 135, 120], '42195': [300, 270, 240] };
+const goalKey = () => S.race === 'custom' ? 'custom' : S.race;
+function raceDistM() { return S.race === 'custom' ? Math.max(1000, Math.round((+S.customRace || 10) * 1000)) : +S.race; }
+function goalsNow() {
+  const g = S.goals && S.goals[goalKey()];
+  if (g && g.length === 3) return g;
+  if (DEF_GOALS[goalKey()]) return DEF_GOALS[goalKey()];
+  const km = raceDistM() / 1000;                       // custom: 7:00 / 6:30 / 6:00 per km
+  return [7, 6.5, 6].map(p => Math.round(p * km));
+}
+// "2:30" or "2.30" -> 150 min (h:mm); "57:30" -> 57.5 min (mm:ss); "35" -> 35 min
+function parseGoal(txt) {
+  txt = String(txt).trim().replace(',', '.'); if (!txt) return NaN;
+  const m = txt.match(/^(\d+)[:.](\d{1,2})$/);
+  if (m) { const a = +m[1], b = +m[2]; if (b >= 60) return NaN; return a < 10 ? a * 60 + b : a + b / 60; }
+  return /^\d+$/.test(txt) ? +txt : NaN;
+}
 function raceFromSettings() {
   const d = S.race === 'custom' ? Math.max(1000, Math.round((+S.customRace || 10) * 1000)) : +S.race;
-  const tiers = [+S.g1, +S.g2, +S.g3].filter(x => x > 0).sort((a, b) => b - a);   // slowest (realistic) first
+  const tiers = goalsNow().filter(x => x > 0).slice().sort((a, b) => b - a);   // slowest (realistic) first
   const nm = RACES[String(d)] || [`${+(d / 1000).toFixed(1)}K`, `${+(d / 1000).toFixed(1)} K`];
   return { d, tiers: tiers.length ? tiers : [65], name: nm[0], say: nm[1] };
 }
 const cfg = () => (run && run.race) || raceFromSettings();
-const fmtGoal = m => m < 60 ? `${+m.toFixed(1)}` : `${Math.floor(m / 60)}:${pad(Math.round(m % 60))}`;
+function fmtGoal(m) {
+  const s = Math.round(m * 60);
+  if (s < 3600) return s % 60 ? `${Math.floor(s / 60)}:${pad(s % 60)}` : `${s / 60}`;
+  return `${Math.floor(s / 3600)}:${pad(Math.round(s % 3600 / 60))}`;
+}
 // negative split: first ~20% of kms +10 s/km, last ~20% -10 s/km, middle on goal pace
 function zone(c) { const n = Math.ceil(c.d / 1000); return { n, z: Math.max(1, Math.round(c.d / 1000 * 0.2)) }; }
 function rawPace(k, c, tier) { const { n, z } = zone(c), b = c.tiers[tier] * 60 / (c.d / 1000); return k <= z ? b + 10 : k > n - z ? b - 10 : b; }
@@ -698,7 +720,7 @@ function loadSettingsUI() {
   $('#sWake').checked = S.wake; $('#sAcc').value = S.maxAcc;
   $('#sCoach').checked = S.coach; $('#sNudge').value = S.nudge;
   $('#sRace').value = S.race; $('#sCustomRace').value = S.customRace; $('#customRaceRow').style.display = S.race === 'custom' ? '' : 'none';
-  $('#sG1').value = S.g1; $('#sG2').value = S.g2; $('#sG3').value = S.g3;
+  const g = goalsNow(); ['#sG1', '#sG2', '#sG3'].forEach((id, i) => $(id).value = fmtGoal(g[i]));
   renderPlanNote();
 }
 $('#sLap').onchange = e => { S.lap = e.target.value; saveS(); loadSettingsUI(); if (!run) render(); };
@@ -706,9 +728,21 @@ $('#sCustom').onchange = e => { S.customLap = Math.max(100, +e.target.value || 1
 $('#sCoach').onchange = e => { S.coach = e.target.checked; saveS(); render(); };
 $('#sNudge').onchange = e => { S.nudge = e.target.value; saveS(); };
 $('#sRace').onchange = e => { S.race = e.target.value; saveS(); loadSettingsUI(); render(); };
-['#sCustomRace', '#sG1', '#sG2', '#sG3'].forEach(id => $(id).onchange = e => {
-  const v = +e.target.value; if (!(v > 0)) { loadSettingsUI(); return; }
-  S[{ '#sCustomRace': 'customRace', '#sG1': 'g1', '#sG2': 'g2', '#sG3': 'g3' }[id]] = v; saveS(); loadSettingsUI(); render();
+$('#sCustomRace').onchange = e => {
+  const v = +e.target.value; if (v > 0) { S.customRace = v; saveS(); }
+  loadSettingsUI(); render();
+};
+['#sG1', '#sG2', '#sG3'].forEach((id, i) => $(id).onchange = e => {
+  const v = parseGoal(e.target.value);
+  if (!(v >= 5)) { toast('Enter time like 2:30 (h:mm) or 35 (minutes)'); loadSettingsUI(); return; }
+  const g = goalsNow().slice(); g[i] = v;
+  // keep goals close together: dream at most 25% faster than realistic (30% for 5K and shorter)
+  const gap = raceDistM() <= 5000 ? 0.30 : 0.25, floor = Math.ceil(g[0] * (1 - gap)), capped = [];
+  if (g[2] < floor || g[2] > g[0]) { g[2] = g[2] < floor ? floor : Math.max(floor, Math.round(g[0] * 0.9)); capped.push(`Dream goal set to ${fmtGoal(g[2])}`); }
+  if (g[1] >= g[0] || g[1] <= g[2]) { g[1] = Math.round((g[0] + g[2]) / 2); capped.push(`Target goal set to ${fmtGoal(g[1])}`); }
+  S.goals = Object.assign({}, S.goals, { [goalKey()]: g });
+  saveS(capped.length ? `${capped.join(', ')} (dream max ${gap * 100}% faster than realistic) — Saved ✓` : '');
+  loadSettingsUI(); render();
 });
 function renderPlanNote() {
   const c = raceFromSettings(), { n, z } = zone(c), N = c.d / 1000;
