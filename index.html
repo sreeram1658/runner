@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0f14">
+<title>1K Runner</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" crossorigin="anonymous" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{--bg:#0b0f14;--card:#141a22;--card2:#1a222c;--line:#243040;--text:#e8edf2;--muted:#8a97a6;--accent:#c6ff3d;--warn:#ffb020;--bad:#ff5a5a;--good:#3ddc84}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{overscroll-behavior-y:contain;margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-variant-numeric:tabular-nums}
+body{padding-bottom:calc(64px + env(safe-area-inset-bottom))}
+header{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 8px;position:sticky;top:0;background:var(--bg);z-index:500}
+h1{font-size:18px;letter-spacing:.12em;margin:0;font-weight:800}
+h1 b{color:var(--accent)}
+.pill{font-size:11px;font-weight:700;letter-spacing:.08em;padding:5px 10px;border-radius:99px;background:var(--card);color:var(--muted);border:1px solid var(--line)}
+.pill.ok{color:var(--good);border-color:#1f5c3a}.pill.weak{color:var(--warn);border-color:#6b4b10}.pill.off{color:var(--bad)}
+main{padding:0 14px}
+.view{display:none}.view.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+.lbl{font-size:11px;letter-spacing:.12em;color:var(--muted);font-weight:700;text-transform:uppercase}
+.big{font-size:64px;font-weight:800;line-height:1.05;margin-top:4px}
+.big small{font-size:22px;color:var(--muted);font-weight:700;margin-left:6px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.val{font-size:30px;font-weight:800;margin-top:4px}
+.val small{font-size:13px;color:var(--muted);margin-left:4px;font-weight:600}
+.status{text-align:center;font-size:12px;letter-spacing:.14em;color:var(--muted);margin:10px 0 0;font-weight:700}
+.status.run{color:var(--accent)}.status.pause{color:var(--warn)}
+.controls{display:flex;gap:10px;margin:14px 0}
+button{font:inherit;cursor:pointer}
+.btn{flex:1;border:0;border-radius:14px;padding:18px 0;font-size:17px;font-weight:800;letter-spacing:.1em;background:var(--card2);color:var(--text)}
+.btn.go{background:var(--accent);color:#111}
+.btn.warn{background:var(--warn);color:#111}
+.btn.bad{background:var(--bad);color:#111}
+.btn.sm{padding:12px 0;font-size:13px;letter-spacing:.06em}
+.row{display:flex;gap:10px;margin-top:10px}
+.sec{margin-top:16px}
+.sec h3{font-size:11px;letter-spacing:.14em;color:var(--muted);margin:0 0 8px;font-weight:700}
+.splits{display:flex;flex-direction:column;gap:6px}
+.sp{display:grid;grid-template-columns:62px 1fr 64px;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-weight:700}
+.sp .bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden}
+.sp .bar i{display:block;height:100%;background:var(--accent)}
+.sp.fast{border-color:var(--accent)}
+.sp .t{text-align:right}
+.sp .n{color:var(--muted);font-size:13px}
+.empty{color:var(--muted);font-size:13px;text-align:center;padding:14px}
+.map{height:260px;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:var(--card)}
+.leaflet-container{background:#1a222c}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:#0e141b;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:600}
+nav button{flex:1;background:none;border:0;color:var(--muted);padding:14px 0 12px;font-size:12px;font-weight:700;letter-spacing:.1em}
+nav button.on{color:var(--accent)}
+.hist{display:flex;flex-direction:column;gap:8px}
+.hi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;justify-content:space-between;align-items:center}
+.hi .d{font-size:12px;color:var(--muted)}
+.hi .k{font-size:22px;font-weight:800}
+.hi .m{text-align:right;font-size:13px;color:var(--muted);font-weight:600}
+.hi .m b{color:var(--text);font-size:15px}
+.set{display:flex;justify-content:space-between;align-items:center;padding:14px 0;border-bottom:1px solid var(--line);gap:12px}
+.set:last-child{border-bottom:0}
+.set span{font-weight:600}.set em{display:block;font-style:normal;font-size:12px;color:var(--muted);font-weight:400;margin-top:2px}
+select,input[type=number]{background:var(--card2);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:9px 10px;font:inherit;font-size:14px}
+input[type=number]{width:90px}
+.sw{position:relative;width:48px;height:28px;flex:none}
+.sw input{opacity:0;width:0;height:0}
+.sw i{position:absolute;inset:0;background:var(--line);border-radius:99px;transition:.2s}
+.sw i:before{content:"";position:absolute;width:22px;height:22px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s}
+.sw input:checked+i{background:var(--accent)}
+.sw input:checked+i:before{transform:translateX(20px);background:#111}
+.note{font-size:12px;color:var(--muted);line-height:1.5;margin-top:12px}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#222c38;color:var(--text);padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;transition:.25s;pointer-events:none;z-index:900;max-width:90%}
+.toast.on{opacity:1}
+.rephead{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.link{background:none;border:0;color:var(--accent);font-weight:700;font-size:14px;padding:6px 0}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:9px 6px;text-align:right;border-bottom:1px solid var(--line)}
+th{font-size:11px;color:var(--muted);letter-spacing:.1em}
+th:first-child,td:first-child{text-align:left}
+tr.fast td{color:var(--accent);font-weight:700}
+.coach{margin-top:10px;padding:12px 10px}
+.cg{display:grid;grid-template-columns:1fr 1fr 1fr;text-align:center}
+.cg>div+div{border-left:1px solid var(--line)}
+.cv{font-size:24px;font-weight:800;margin-top:4px}
+.cs{font-size:10px;letter-spacing:.1em;color:var(--muted);font-weight:700;margin-top:2px}
+.ahead{color:var(--good)}.behind{color:var(--warn)}
+.chips{display:flex;gap:8px;margin-top:10px}
+.chip{flex:1;text-align:center;padding:10px 0;border-radius:12px;background:var(--card2);font-weight:800;font-size:14px;color:var(--muted);border:1px solid var(--line)}
+.chip.hit{background:#1d3a12;color:var(--accent);border-color:var(--accent)}
+</style>
+</head>
+<body>
+<header>
+  <h1><b>1K</b> RUNNER</h1>
+  <span id="gps" class="pill off">GPS OFF</span>
+</header>
+
+<main>
+  <!-- RUN -->
+  <section id="v-run" class="view on">
+    <div class="card">
+      <div class="lbl">Distance</div>
+      <div class="big"><span id="dist">0.00</span><small>KM</small></div>
+    </div>
+    <div class="card coach" id="coachCard">
+      <div class="cg">
+        <div><div class="lbl">Target</div><div class="cv" id="cTarget">6:40</div><div class="cs" id="cTier">65 MIN GOAL</div></div>
+        <div><div class="lbl">Vs plan</div><div class="cv" id="cDelta">--</div><div class="cs" id="cDeltaS">10K PLAN</div></div>
+        <div><div class="lbl">Projected</div><div class="cv" id="cProj">65:00</div><div class="cs" id="cFin">10K FINISH</div></div>
+      </div>
+    </div>
+    <div class="grid">
+      <div class="card"><div class="lbl">Total time</div><div class="val" id="time">00:00</div></div>
+      <div class="card"><div class="lbl">Avg pace</div><div class="val"><span id="avgp">--:--</span><small>/km</small></div></div>
+      <div class="card"><div class="lbl">Current pace</div><div class="val"><span id="curp">--:--</span><small>/km</small></div></div>
+      <div class="card"><div class="lbl">Next lap</div><div class="val"><span id="next">1.00</span><small>km</small></div></div>
+      <div class="card"><div class="lbl">Lap time</div><div class="val" id="laptime">00:00</div></div>
+      <div class="card"><div class="lbl">Speed</div><div class="val"><span id="speed">0.0</span><small>km/h</small></div></div>
+    </div>
+    <div class="status" id="status">READY</div>
+    <div class="controls" id="controls"></div>
+
+    <div class="sec">
+      <div class="row" style="margin-top:0"><button class="btn sm" id="mapBtn">SHOW MAP</button></div>
+      <div id="liveMapWrap" style="display:none;margin-top:10px"><div id="liveMap" class="map"></div></div>
+    </div>
+
+    <div class="sec">
+      <h3>LAP SPLITS</h3>
+      <div class="splits" id="splits"><div class="empty">Splits appear here as you run.</div></div>
+    </div>
+  </section>
+
+  <!-- REPORT -->
+  <section id="v-report" class="view">
+    <div class="rephead">
+      <button class="link" id="repBack">‹ Back</button>
+      <span class="lbl" id="repDate"></span>
+    </div>
+    <div class="card">
+      <div class="lbl">Distance</div>
+      <div class="big"><span id="rDist">0.00</span><small>KM</small></div>
+    </div>
+    <div class="grid">
+      <div class="card"><div class="lbl">Duration</div><div class="val" id="rTime">00:00</div></div>
+      <div class="card"><div class="lbl">Avg pace</div><div class="val"><span id="rPace">--:--</span><small>/km</small></div></div>
+      <div class="card"><div class="lbl">Fastest <span id="rFastN">lap</span></div><div class="val" id="rFast">--:--</div></div>
+      <div class="card"><div class="lbl">Avg speed</div><div class="val"><span id="rSpeed">0.0</span><small>km/h</small></div></div>
+    </div>
+    <div class="card" id="rGoal" style="margin-top:10px;display:none">
+      <div class="lbl" id="rGoalL">10K time</div><div class="val" id="r10">--:--</div>
+      <div class="chips" id="rChips"></div>
+    </div>
+    <div class="sec"><div id="repMap" class="map"></div></div>
+    <div class="row">
+      <button class="btn sm" id="gmapBtn">GOOGLE MAPS</button>
+      <button class="btn sm" id="gpxBtn">EXPORT GPX</button>
+    </div>
+    <div class="sec">
+      <h3>SPLITS</h3>
+      <div class="card" style="padding:4px 10px"><table id="rSplits"></table></div>
+    </div>
+    <div class="row" style="margin:16px 0"><button class="btn sm bad" id="delBtn">DELETE RUN</button></div>
+  </section>
+
+  <!-- HISTORY -->
+  <section id="v-history" class="view">
+    <div class="row" style="margin:4px 0 12px"><button class="btn sm" id="csvBtn">EXPORT ALL (CSV)</button></div>
+    <div class="card" style="margin-bottom:12px">
+      <div class="grid" style="margin:0">
+        <div><div class="lbl">Runs</div><div class="val" id="hCount">0</div></div>
+        <div><div class="lbl">Total km</div><div class="val" id="hKm">0.0</div></div>
+      </div>
+    </div>
+    <div class="hist" id="hist"></div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section id="v-settings" class="view">
+    <div class="card">
+      <div class="set"><div><span>Lap distance</span><em>Fixed when a run starts</em></div>
+        <select id="sLap"><option value="500">500 m</option><option value="1000">1 km</option><option value="2000">2 km</option><option value="custom">Custom</option></select></div>
+      <div class="set" id="customRow" style="display:none"><div><span>Custom lap (metres)</span></div><input type="number" id="sCustom" min="100" step="50"></div>
+      <div class="set"><div><span>Race pace coach</span><em>Voice coaching toward your goals</em></div><label class="sw"><input type="checkbox" id="sCoach"><i></i></label></div>
+      <div class="set"><div><span>Race distance</span></div>
+        <select id="sRace"><option value="5000">5K</option><option value="10000">10K</option><option value="21097">Half (21.1K)</option><option value="42195">Marathon (42.2K)</option><option value="custom">Custom</option></select></div>
+      <div class="set" id="customRaceRow" style="display:none"><div><span>Custom distance (km)</span></div><input type="number" id="sCustomRace" min="1" step="0.1"></div>
+      <div class="set"><div><span>Realistic goal</span><em>Minutes — coach starts here</em></div><input type="number" id="sG1" min="5" step="0.5"></div>
+      <div class="set"><div><span>Target goal</span><em>Minutes</em></div><input type="number" id="sG2" min="5" step="0.5"></div>
+      <div class="set"><div><span>Dream goal</span><em>Minutes</em></div><input type="number" id="sG3" min="5" step="0.5"></div>
+      <div class="set"><div><span>"Pick it up" trigger</span><em>Last 500 m slower than target by</em></div>
+        <select id="sNudge"><option value="5">5 s/km</option><option value="10">10 s/km</option><option value="15">15 s/km</option></select></div>
+      <div class="set"><div><span>Voice announcements</span><em>Lap number and lap time</em></div><label class="sw"><input type="checkbox" id="sVoice"><i></i></label></div>
+      <div class="set"><div><span>Time check</span><em>Speaks elapsed time and distance</em></div>
+        <select id="sTimeAnn"><option value="0">Off</option><option value="5">Every 5 min</option><option value="10">Every 10 min</option></select></div>
+      <div class="set"><div><span>Voice accent</span></div>
+        <select id="sLang"><option value="en-IN">English (India)</option><option value="en-GB">English (UK)</option><option value="en-US">English (US)</option></select></div>
+      <div class="set"><div><span>Keep screen awake</span><em>Most reliable tracking; more battery</em></div><label class="sw"><input type="checkbox" id="sWake"><i></i></label></div>
+      <div class="set"><div><span>GPS accuracy filter</span><em>Ignore fixes worse than this</em></div>
+        <select id="sAcc"><option value="20">20 m (strict)</option><option value="35">35 m</option><option value="50">50 m (loose)</option></select></div>
+    </div>
+    <div class="row"><button class="btn sm" id="testVoice">TEST VOICE</button><button class="btn sm bad" id="clearAll">CLEAR HISTORY</button></div>
+    <p class="note" id="planNote"></p>
+    <p class="note">With the screen locked, Android may pause GPS and voice for browser apps. Distance missed during a pause is bridged with a straight line when tracking resumes, so curvy routes may read slightly short. If that happens on your phone, switch on <b>Keep screen awake</b> and turn brightness down.</p>
+  </section>
+</main>
+
+<nav>
+  <button data-v="run" class="on">RUN</button>
+  <button data-v="history">HISTORY</button>
+  <button data-v="settings">SETTINGS</button>
+</nav>
+<div class="toast" id="toast"></div>
+
+<script crossorigin="anonymous" src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+'use strict';
+/* ---------- helpers ---------- */
+const $ = s => document.querySelector(s);
+const LS = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } },
+  del(k) { try { localStorage.removeItem(k); } catch (e) {} }
+};
+const DEF = { coach: true, nudge: '15', race: '10000', customRace: 10, g1: 65, g2: 60, g3: 57, lap: '1000', customLap: 1000, voice: true, timeAnn: '0', lang: 'en-IN', wake: false, maxAcc: '35' };
+let S = Object.assign({}, DEF, LS.get('r1k_settings', {}));
+const saveS = () => LS.set('r1k_settings', S);
+const lapMeters = () => S.lap === 'custom' ? Math.max(100, +S.customLap || 1000) : +S.lap;
+
+const pad = n => String(n).padStart(2, '0');
+function fmtTime(sec) {
+  sec = Math.max(0, Math.floor(sec));
+  const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60;
+  return h ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
+}
+function fmtPace(spk) {
+  if (!isFinite(spk) || spk <= 0 || spk > 1800) return '--:--';
+  const r = Math.round(spk);
+  return `${Math.floor(r / 60)}:${pad(r % 60)}`;
+}
+function sayTime(sec) {
+  sec = Math.round(sec);
+  const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60, p = [];
+  if (h) p.push(`${h} hour${h > 1 ? 's' : ''}`);
+  if (m) p.push(`${m} minute${m > 1 ? 's' : ''}`);
+  if (s || !p.length) p.push(`${s} second${s !== 1 ? 's' : ''}`);
+  return p.join(' ');
+}
+const kmStr = m => (m / 1000).toFixed(2);
+function hav(a, b) {
+  const R = 6371000, toR = Math.PI / 180;
+  const dLa = (b.la - a.la) * toR, dLn = (b.ln - a.ln) * toR;
+  const x = Math.sin(dLa / 2) ** 2 + Math.cos(a.la * toR) * Math.cos(b.la * toR) * Math.sin(dLn / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(x));
+}
+let toastT;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2600); }
+function download(name, text, type) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type }));
+  a.download = name; document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+
+/* ---------- voice ---------- */
+function pickVoice() {
+  if (!('speechSynthesis' in window)) return null;
+  const vs = speechSynthesis.getVoices();
+  return vs.find(v => v.lang.replace('_', '-') === S.lang) || vs.find(v => v.lang.startsWith('en')) || null;
+}
+function speak(text) {
+  if (!S.voice || !('speechSynthesis' in window)) return;
+  try {
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = S.lang; const v = pickVoice(); if (v) u.voice = v;
+    speechSynthesis.speak(u);
+  } catch (e) {} // never let a voice error stop lap recording
+}
+if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = () => {};
+
+/* ---------- wake lock ---------- */
+let wakeLock = null;
+async function reqWake() {
+  if (!S.wake || !('wakeLock' in navigator) || wakeLock) return;
+  try { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => wakeLock = null); } catch (e) {}
+}
+function relWake() { if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; } }
+
+/* ---------- GPS ---------- */
+let watchId = null, gpsAcc = null, lastFixAt = 0, rejects = 0;
+function startWatch() {
+  if (!('geolocation' in navigator)) { toast('GPS not available on this device'); return; }
+  if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+  watchId = navigator.geolocation.watchPosition(onPos, onPosErr, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
+  updateGps();
+}
+function onPosErr(e) {
+  if (e.code === 1) { toast('Location permission denied — allow it in Chrome site settings'); watchId = null; }
+  updateGps();
+}
+function updateGps() {
+  const el = $('#gps');
+  if (watchId === null) { el.className = 'pill off'; el.textContent = 'GPS OFF'; return; }
+  const fresh = Date.now() - lastFixAt < 15000;
+  if (!fresh || gpsAcc === null) { el.className = 'pill weak'; el.textContent = 'SEARCHING…'; return; }
+  const ok = gpsAcc <= +S.maxAcc;
+  el.className = 'pill ' + (ok ? 'ok' : 'weak');
+  el.textContent = (ok ? 'GPS READY ' : 'GPS WEAK ') + '±' + Math.round(gpsAcc) + 'm';
+}
+function onPos(p) {
+  const c = p.coords;
+  gpsAcc = c.accuracy; lastFixAt = Date.now(); updateGps();
+  if (!run || run.status !== 'running') return;
+  if (c.accuracy > +S.maxAcc) return;
+  const t = p.timestamp || Date.now();
+  if (t < run.segs[run.segs.length - 1][0]) return; // fix from before resume
+  const pt = { la: c.latitude, ln: c.longitude, t, el: elapsed(run, t), cd: run.dist };
+  const L = run.last;
+  if (!L) { run.last = pt; run.pts.push(pt); return; }
+  const dt = (t - L.t) / 1000;
+  if (dt <= 0) return;
+  const d = hav(L, pt);
+  if (d < Math.max(4, c.accuracy * 0.4)) return;        // standing-still jitter
+  if (d / dt > 8.5) {                                    // > ~30 km/h: GPS glitch
+    if (++rejects >= 3) { run.last = pt; rejects = 0; }  // re-anchor without adding distance
+    return;
+  }
+  rejects = 0;
+  const d0 = run.dist, e0 = L.el;
+  run.dist += d; pt.cd = run.dist;
+  run.pts.push(pt); run.last = pt;
+  checkLaps(d0, e0, run.dist, pt.el);
+  coachKmMarks(d0, e0, run.dist, pt.el);
+  coachNudge();
+}
+
+/* ---------- race pace coach ---------- */
+const RACES = { '5000': ['5K', '5 K'], '10000': ['10K', '10 K'], '21097': ['HALF', 'Half marathon'], '42195': ['MARATHON', 'Marathon'] };
+function raceFromSettings() {
+  const d = S.race === 'custom' ? Math.max(1000, Math.round((+S.customRace || 10) * 1000)) : +S.race;
+  const tiers = [+S.g1, +S.g2, +S.g3].filter(x => x > 0).sort((a, b) => b - a);   // slowest (realistic) first
+  const nm = RACES[String(d)] || [`${+(d / 1000).toFixed(1)}K`, `${+(d / 1000).toFixed(1)} K`];
+  return { d, tiers: tiers.length ? tiers : [65], name: nm[0], say: nm[1] };
+}
+const cfg = () => (run && run.race) || raceFromSettings();
+const fmtGoal = m => m < 60 ? `${+m.toFixed(1)}` : `${Math.floor(m / 60)}:${pad(Math.round(m % 60))}`;
+// negative split: first ~20% of kms +10 s/km, last ~20% -10 s/km, middle on goal pace
+function zone(c) { const n = Math.ceil(c.d / 1000); return { n, z: Math.max(1, Math.round(c.d / 1000 * 0.2)) }; }
+function rawPace(k, c, tier) { const { n, z } = zone(c), b = c.tiers[tier] * 60 / (c.d / 1000); return k <= z ? b + 10 : k > n - z ? b - 10 : b; }
+function rawTime(d, c, tier) {
+  let t = 0, k = 1, rem = Math.min(d, c.d);
+  while (rem > 0) { const seg = Math.min(1000, rem); t += rawPace(k, c, tier) * seg / 1000; rem -= seg; k++; }
+  return t;
+}
+const scale = (c, tier) => c.tiers[tier] * 60 / rawTime(c.d, c, tier);          // so the plan adds up to the goal exactly
+const kmPace = (k, c, tier) => rawPace(k, c, tier) * scale(c, tier);
+const planTime = (d, c, tier) => rawTime(d, c, tier) * scale(c, tier);
+const targetNow = r => kmPace(Math.floor(Math.min(r.dist, r.race.d - 1) / 1000) + 1, r.race, r.tier || 0);
+const coachDelta = (r, el = elapsed(r)) => planTime(r.dist, r.race, r.tier || 0) - el;   // + = ahead
+const projected = (r, el) => r.race.tiers[r.tier || 0] * 60 - coachDelta(r, el);
+function sayPace(sec) { const r = Math.round(sec); return `${Math.floor(r / 60)} ${pad(r % 60)}`; }
+function sayDelta(d) { return Math.abs(d) < 5 ? 'Right on plan.' : `${sayTime(Math.abs(d))} ${d > 0 ? 'ahead' : 'behind'}.`; }
+function resultMsg(t, tiers) {
+  const [real, mid, dream] = [tiers[0], tiers[1], tiers[tiers.length - 1]];
+  if (tiers.length > 1 && t < dream * 60) return 'Dream goal smashed!';
+  if (tiers.length > 2 && t < mid * 60) return 'Target goal beaten. Brilliant.';
+  if (t < real * 60) return 'Goal achieved.';
+  return `${sayTime(t - real * 60)} over your goal. Next time.`;
+}
+function coachKmMarks(d0, e0, d1, e1) {
+  const c = run.race, at = x => e0 + (d1 > d0 ? (x - d0) / (d1 - d0) : 1) * (e1 - e0);
+  while ((run.coachKm + 1) * 1000 < c.d && d1 >= (run.coachKm + 1) * 1000) {
+    run.coachKm++;
+    if (S.coach) coachKmMark(run.coachKm, at(run.coachKm * 1000));
+  }
+  if (!run.tGoal && d1 >= c.d) {
+    run.tGoal = at(c.d);
+    if (S.coach) speak(`${c.say} done in ${sayTime(run.tGoal)}. ${resultMsg(run.tGoal, c.tiers)}`);
+  }
+}
+function coachKmMark(k, eAt) {
+  const c = run.race, N = c.d / 1000, { n, z } = zone(c), T = c.tiers;
+  const delta = planTime(k * 1000, c, run.tier) - eAt;
+  let msg = sayDelta(delta);
+  if (k >= Math.ceil(N * 0.5) && k <= Math.floor(N * 0.8) && run.tier < T.length - 1 && planTime(k * 1000, c, run.tier + 1) - eAt >= -15) {
+    run.tier++; run.lastNudgeD = run.dist; run.nudged = false;
+    msg += ` ${sayTime(T[run.tier] * 60)} is on. New target ${sayPace(kmPace(k + 1, c, run.tier))}.`;
+  } else if (k >= Math.ceil(N * 0.6) && run.tier > 0 && delta < -Math.max(60, 6 * N)) {
+    run.tier--; run.lastNudgeD = run.dist; run.nudged = false;
+    msg += ` Back to the ${sayTime(T[run.tier] * 60)} plan. Steady now.`;
+  }
+  const left = (c.d - k * 1000) / 1000;
+  if (k === Math.floor(N / 2)) msg += ` Halfway. On track for ${sayTime(T[run.tier] * 60 - (planTime(k * 1000, c, run.tier) - eAt))}.`;
+  if (k === n - z && left > 1.1) msg += ` ${+left.toFixed(1)} kilometres to go. Start pushing.`;
+  if (left > 0.3 && left <= 1.1) msg += ' Last kilometre. Empty the tank.';
+  else if (left > 0 && left <= 0.3) msg += ' Sprint to the finish!';
+  speak(msg);
+}
+function coachNudge() {
+  if (!S.coach || run.dist < 500 || run.dist >= run.race.d) return;
+  if (run.dist % 1000 < 120) return;                     // don't talk over the km cue
+  const since = run.dist - (run.lastNudgeD || 0);
+  if (since < 200) return;
+  const pts = run.pts, last = pts[pts.length - 1]; let i = pts.length - 1;
+  while (i > 0 && last.cd - pts[i].cd < 500) i--;
+  const a = pts[i], dd = last.cd - a.cd;
+  if (dd < 450) return;
+  const p = (last.el - a.el) / (dd / 1000), tgt = targetNow(run), k = Math.floor(run.dist / 1000) + 1;
+  if (run.nudged && p <= tgt + 8) { run.nudged = false; run.lastNudgeD = run.dist; speak("That's it. Hold this pace."); return; }
+  if (since < 400) return;
+  if (p > tgt + +S.nudge) { run.nudged = true; run.lastNudgeD = run.dist; speak(`Pick it up. Last 500 at ${sayPace(p)}. Target ${sayPace(tgt)}.`); }
+  else if (k <= zone(run.race).z && p < tgt - 20 && run.easeKm !== k) { run.easeKm = k; run.lastNudgeD = run.dist; speak(`Ease off. ${sayPace(p)} is too quick this early. Hold ${sayPace(tgt)}.`); }
+}
+
+/* ---------- run state ---------- */
+let run = LS.get('r1k_active', null);
+function elapsed(r = run, now = Date.now()) {
+  if (!r) return 0;
+  return r.segs.reduce((a, [s, e]) => a + Math.max(0, Math.min(e ?? now, now) - s), 0) / 1000;
+}
+function checkLaps(d0, e0, d1, e1) {
+  while (d1 - run.lapStartDist >= run.lapDist) {
+    const target = run.lapStartDist + run.lapDist;
+    const f = d1 > d0 ? (target - d0) / (d1 - d0) : 1;
+    const eAt = e0 + f * (e1 - e0);
+    const lt = eAt - run.lapStartEl;
+    const n = run.splits.length + 1;
+    run.splits.push({ n, d: run.lapDist, t: lt });
+    run.lapStartDist = target; run.lapStartEl = eAt;
+    announceLap(n, target, lt);
+  }
+}
+function announceLap(n, total, lt) {
+  if (run.lapDist === 1000) speak(`Kilometre ${n}. ${sayTime(lt)}.`);
+  else speak(`Lap ${n}. ${(total / 1000).toFixed(1)} kilometres. ${sayTime(lt)}.`);
+}
+function curPace() {
+  if (!run || run.status !== 'running' || run.pts.length < 2) return NaN;
+  const now = elapsed(run), last = run.pts[run.pts.length - 1];
+  if (now - last.el > 20) return NaN; // no recent fix
+  let i = run.pts.length - 1;
+  while (i > 0 && last.el - run.pts[i - 1].el <= 30) i--;
+  const a = run.pts[i], dd = last.cd - a.cd, de = last.el - a.el;
+  return dd >= 15 && de > 0 ? de / (dd / 1000) : NaN;
+}
+
+function startRun() {
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+  startWatch();
+  const now = Date.now();
+  run = { id: now, startedAt: now, status: 'running', segs: [[now, null]], dist: 0, pts: [], splits: [],
+          lapDist: lapMeters(), lapStartDist: 0, lapStartEl: 0, last: null, lastTimeAnn: 0,
+          tier: 0, coachKm: 0, lastNudgeD: 0, nudged: false, tGoal: null, race: raceFromSettings() };
+  rejects = 0;
+  reqWake(); speak('Run started.'); saveActive(); render();
+}
+function pauseRun() {
+  run.segs[run.segs.length - 1][1] = Date.now();
+  run.status = 'paused'; speak('Paused.'); relWake(); saveActive(); render();
+}
+function resumeRun() {
+  run.segs.push([Date.now(), null]); run.status = 'running'; run.last = null; rejects = 0;
+  startWatch(); reqWake(); speak('Resumed.'); saveActive(); render();
+}
+function finishRun() {
+  if (!confirm('Finish this run?')) return;
+  const now = Date.now();
+  if (run.status === 'running') run.segs[run.segs.length - 1][1] = now;
+  const el = elapsed(run, now);
+  const rem = run.dist - run.lapStartDist;
+  if (rem >= 50) run.splits.push({ n: run.splits.length + 1, d: rem, t: Math.max(0, el - run.lapStartEl), partial: true });
+  const rec = { id: run.id, date: run.startedAt, dist: run.dist, time: el, lapDist: run.lapDist, splits: run.splits, pts: compress(run), tGoal: run.tGoal || null, race: run.race, tier: run.tier || 0 };
+  LS.del('r1k_active'); relWake();
+  speak(`Run finished. ${(run.dist / 1000).toFixed(2)} kilometres in ${sayTime(el)}.`);
+  run = null;
+  if (navigator.geolocation && watchId !== null) { navigator.geolocation.clearWatch(watchId); watchId = null; updateGps(); }
+  render();
+  if (rec.dist < 50) { toast('Run under 50 m — not saved'); return; }
+  saveRunRecord(rec);
+  showReport(rec);
+}
+function compress(r) {
+  const out = []; let k = null;
+  for (const p of r.pts) {
+    if (!k || hav(k, p) >= 8) { out.push([+p.la.toFixed(5), +p.ln.toFixed(5), Math.round((p.t - r.startedAt) / 1000)]); k = p; }
+  }
+  const L = r.pts[r.pts.length - 1];
+  if (L && k !== L) out.push([+L.la.toFixed(5), +L.ln.toFixed(5), Math.round((L.t - r.startedAt) / 1000)]);
+  return out;
+}
+let lastSave = 0;
+function saveActive() { if (run) { LS.set('r1k_active', run); lastSave = Date.now(); } }
+
+/* ---------- history ---------- */
+const getRuns = () => LS.get('r1k_runs', []);
+function saveRunRecord(rec) {
+  const runs = getRuns(); runs.unshift(rec);
+  // if storage is full, drop GPS tracks from the oldest runs (stats & splits are kept)
+  for (let i = runs.length - 1; !LS.set('r1k_runs', runs) && i > 0; i--) runs[i].pts = [];
+}
+
+/* ---------- live view ---------- */
+function render() {
+  const r = run, el = r ? elapsed(r) : 0, d = r ? r.dist : 0;
+  $('#dist').textContent = kmStr(d);
+  $('#time').textContent = fmtTime(el);
+  $('#avgp').textContent = d >= 20 ? fmtPace(el / (d / 1000)) : '--:--';
+  $('#curp').textContent = fmtPace(curPace());
+  const lapD = r ? r.lapDist : lapMeters();
+  $('#next').textContent = ((lapD - (r ? d - r.lapStartDist : 0)) / 1000).toFixed(2);
+  $('#laptime').textContent = fmtTime(r ? el - r.lapStartEl : 0);
+  $('#speed').textContent = el > 0 ? (d / el * 3.6).toFixed(1) : '0.0';
+
+  $('#coachCard').style.display = S.coach ? '' : 'none';
+  if (S.coach) {
+    const c = cfg(), tier = r ? (r.tier || 0) : 0;
+    $('#cTarget').textContent = fmtPace(r ? targetNow(r) : kmPace(1, c, 0));
+    $('#cTier').textContent = fmtGoal(c.tiers[tier]) + ' GOAL';
+    $('#cFin').textContent = c.name + ' FINISH';
+    const cd = $('#cDelta'), done = r && r.tGoal;
+    if (r && r.dist >= 200 && !done) {
+      const dl = coachDelta(r, el);
+      cd.textContent = (dl >= 0 ? '+' : '−') + fmtTime(Math.abs(dl));
+      cd.className = 'cv ' + (dl >= 5 ? 'ahead' : dl <= -10 ? 'behind' : '');
+      $('#cDeltaS').textContent = dl >= 5 ? 'AHEAD' : dl <= -10 ? 'BEHIND' : 'ON PLAN';
+      $('#cProj').textContent = fmtTime(projected(r, el));
+    } else if (done) {
+      cd.textContent = '✓'; cd.className = 'cv ahead'; $('#cDeltaS').textContent = c.name + ' DONE';
+      $('#cProj').textContent = fmtTime(r.tGoal);
+    } else {
+      cd.textContent = '--'; cd.className = 'cv'; $('#cDeltaS').textContent = c.name + ' PLAN';
+      $('#cProj').textContent = fmtTime(c.tiers[tier] * 60);
+    }
+  }
+
+  const st = $('#status');
+  const state = r ? r.status : 'idle';
+  st.className = 'status' + (state === 'running' ? ' run' : state === 'paused' ? ' pause' : '');
+  st.textContent = state === 'running' ? 'RUNNING' : state === 'paused' ? 'PAUSED' : 'READY';
+
+  const c = $('#controls');
+  if (c.dataset.state !== state) {
+    c.dataset.state = state;
+    c.innerHTML = state === 'idle' ? '<button class="btn go" id="bStart">START RUN</button>'
+      : state === 'running' ? '<button class="btn warn" id="bPause">PAUSE</button><button class="btn bad" id="bFinish">FINISH</button>'
+      : '<button class="btn go" id="bResume">RESUME</button><button class="btn bad" id="bFinish">FINISH</button>';
+    $('#bStart') && ($('#bStart').onclick = startRun);
+    $('#bPause') && ($('#bPause').onclick = pauseRun);
+    $('#bResume') && ($('#bResume').onclick = resumeRun);
+    $('#bFinish') && ($('#bFinish').onclick = finishRun);
+  }
+  renderSplits(r ? r.splits : []);
+  if (liveMapOn) drawLive();
+}
+let splitsKey = '';
+function renderSplits(sp) {
+  const key = sp.length + ':' + (run ? run.id : 0);
+  if (key === splitsKey) return; splitsKey = key;
+  const box = $('#splits');
+  if (!sp.length) { box.innerHTML = '<div class="empty">Splits appear here as you run.</div>'; return; }
+  const paces = sp.map(s => s.t / (s.d / 1000));
+  const min = Math.min(...paces), max = Math.max(...paces);
+  box.innerHTML = sp.map((s, i) => {
+    const p = paces[i], w = max > min ? 35 + 65 * (max - p) / (max - min) : 100;
+    const label = run && run.lapDist !== 1000 ? `LAP ${s.n}` : `${s.n} KM`;
+    return `<div class="sp${p === min && sp.length > 1 ? ' fast' : ''}"><span class="n">${label}</span><div class="bar"><i style="width:${w}%"></i></div><span class="t">${fmtTime(s.t)}</span></div>`;
+  }).reverse().join('');
+}
+
+/* ---------- maps ---------- */
+const hasLeaflet = () => typeof L !== 'undefined';
+function baseMap(id) {
+  const m = L.map(id, { zoomControl: false, attributionControl: true });
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(m);
+  return m;
+}
+let liveMap = null, livePoly = null, liveDot = null, liveMapOn = false;
+$('#mapBtn').onclick = () => {
+  if (!hasLeaflet()) { toast('Map needs internet the first time'); return; }
+  liveMapOn = !liveMapOn;
+  $('#liveMapWrap').style.display = liveMapOn ? 'block' : 'none';
+  $('#mapBtn').textContent = liveMapOn ? 'HIDE MAP' : 'SHOW MAP';
+  if (liveMapOn) {
+    if (!liveMap) {
+      liveMap = baseMap('liveMap');
+      livePoly = L.polyline([], { color: '#c6ff3d', weight: 5 }).addTo(liveMap);
+      liveDot = L.circleMarker([0, 0], { radius: 7, color: '#0b0f14', weight: 2, fillColor: '#c6ff3d', fillOpacity: 1 }).addTo(liveMap);
+      liveMap.setView([20.59, 78.96], 4);
+      if (navigator.geolocation) navigator.geolocation.getCurrentPosition(p => { if (!run || !run.pts.length) liveMap.setView([p.coords.latitude, p.coords.longitude], 16); }, () => {}, { enableHighAccuracy: true });
+    }
+    setTimeout(() => { liveMap.invalidateSize(); drawLive(true); }, 50);
+  }
+};
+function drawLive(fit) {
+  if (!liveMap || !run || !run.pts.length) return;
+  const ll = run.pts.map(p => [p.la, p.ln]);
+  livePoly.setLatLngs(ll);
+  liveDot.setLatLng(ll[ll.length - 1]);
+  if (fit) liveMap.fitBounds(livePoly.getBounds(), { padding: [30, 30], maxZoom: 17 });
+  else liveMap.panTo(ll[ll.length - 1], { animate: false });
+}
+
+/* ---------- report ---------- */
+let repMap = null, repLayer = null, curRec = null;
+function showReport(rec) {
+  curRec = rec;
+  show('report');
+  $('#repDate').textContent = new Date(rec.date).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  $('#rDist').textContent = kmStr(rec.dist);
+  $('#rTime').textContent = fmtTime(rec.time);
+  $('#rPace').textContent = fmtPace(rec.time / (rec.dist / 1000));
+  $('#rSpeed').textContent = (rec.dist / rec.time * 3.6).toFixed(1);
+  const full = rec.splits.filter(s => !s.partial);
+  const unit = rec.lapDist === 1000 ? 'KM' : 'LAP';
+  let fast = null;
+  full.forEach(s => { if (!fast || s.t < fast.t) fast = s; });
+  $('#rFast').textContent = fast ? fmtTime(fast.t) : '--:--';
+  $('#rFastN').textContent = fast ? `· ${unit} ${fast.n}` : 'lap';
+  $('#rSplits').innerHTML = '<tr><th>' + unit + '</th><th>DIST</th><th>TIME</th><th>PACE</th></tr>' + (rec.splits.length
+    ? rec.splits.map(s => `<tr class="${s === fast ? 'fast' : ''}"><td>${s.n}${s.partial ? '*' : ''}</td><td>${(s.d / 1000).toFixed(2)}</td><td>${fmtTime(s.t)}</td><td>${fmtPace(s.t / (s.d / 1000))}</td></tr>`).join('')
+    : '<tr><td colspan="4" style="text-align:center;color:var(--muted)">No complete laps</td></tr>');
+
+  const tG = rec.tGoal || rec.t10, rc = rec.race || { name: '10K', tiers: [65, 60, 57] };
+  $('#rGoal').style.display = tG ? '' : 'none';
+  if (tG) {
+    $('#rGoalL').textContent = rc.name + ' time';
+    $('#r10').textContent = fmtTime(tG);
+    $('#rChips').innerHTML = rc.tiers.map(g => `<div class="chip${tG < g * 60 ? ' hit' : ''}">${tG < g * 60 ? '✓' : '✗'} SUB ${fmtGoal(g)}</div>`).join('');
+  }
+  const pts = rec.pts || [];
+  $('#gmapBtn').disabled = $('#gpxBtn').disabled = pts.length < 2;
+  if (hasLeaflet() && pts.length) {
+    if (!repMap) repMap = baseMap('repMap');
+    if (repLayer) repLayer.remove();
+    const ll = pts.map(p => [p[0], p[1]]);
+    repLayer = L.featureGroup([
+      L.polyline(ll, { color: '#c6ff3d', weight: 5 }),
+      L.circleMarker(ll[0], { radius: 7, color: '#0b0f14', weight: 2, fillColor: '#3ddc84', fillOpacity: 1 }),
+      L.circleMarker(ll[ll.length - 1], { radius: 7, color: '#0b0f14', weight: 2, fillColor: '#ff5a5a', fillOpacity: 1 })
+    ]).addTo(repMap);
+    setTimeout(() => { repMap.invalidateSize(); repMap.fitBounds(repLayer.getBounds(), { padding: [25, 25], maxZoom: 17 }); }, 60);
+    $('#repMap').style.display = '';
+  } else $('#repMap').style.display = 'none';
+  window.scrollTo(0, 0);
+}
+$('#repBack').onclick = () => show(getRuns().length ? 'history' : 'run');
+$('#gmapBtn').onclick = () => {
+  const p = curRec.pts; if (p.length < 2) return;
+  const o = p[0], d = p[p.length - 1], wp = [];
+  const n = Math.min(8, p.length - 2);
+  for (let i = 1; i <= n; i++) { const q = p[Math.round(i * (p.length - 1) / (n + 1))]; wp.push(q[0] + ',' + q[1]); }
+  let url = `https://www.google.com/maps/dir/?api=1&origin=${o[0]},${o[1]}&destination=${d[0]},${d[1]}&travelmode=walking`;
+  if (wp.length) url += '&waypoints=' + encodeURIComponent(wp.join('|'));
+  window.open(url, '_blank');
+};
+$('#gpxBtn').onclick = () => {
+  const r = curRec, iso = s => new Date(r.date + s * 1000).toISOString();
+  const pts = r.pts.map(p => `<trkpt lat="${p[0]}" lon="${p[1]}"><time>${iso(p[2])}</time></trkpt>`).join('\n');
+  const gpx = `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="1K Runner" xmlns="http://www.topografix.com/GPX/1/1">\n<metadata><time>${iso(0)}</time></metadata>\n<trk><name>1K Runner ${new Date(r.date).toLocaleDateString('en-IN')}</name><type>running</type><trkseg>\n${pts}\n</trkseg></trk></gpx>`;
+  download(`run-${new Date(r.date).toISOString().slice(0, 10)}.gpx`, gpx, 'application/gpx+xml');
+};
+$('#delBtn').onclick = () => {
+  if (!confirm('Delete this run?')) return;
+  LS.set('r1k_runs', getRuns().filter(x => x.id !== curRec.id));
+  toast('Run deleted'); show('history');
+};
+
+/* ---------- history view ---------- */
+function renderHistory() {
+  const runs = getRuns();
+  $('#hCount').textContent = runs.length;
+  $('#hKm').textContent = (runs.reduce((a, r) => a + r.dist, 0) / 1000).toFixed(1);
+  $('#hist').innerHTML = runs.length ? runs.map(r => `
+    <div class="hi" data-id="${r.id}">
+      <div><div class="d">${new Date(r.date).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</div>
+      <div class="k">${kmStr(r.dist)} km</div></div>
+      <div class="m"><b>${fmtTime(r.time)}</b><br>${fmtPace(r.time / (r.dist / 1000))} /km</div>
+    </div>`).join('') : '<div class="empty">No runs yet. Your finished runs will be listed here.</div>';
+  document.querySelectorAll('.hi').forEach(el => el.onclick = () => showReport(runs.find(r => r.id === +el.dataset.id)));
+}
+$('#csvBtn').onclick = () => {
+  const runs = getRuns(); if (!runs.length) { toast('No runs to export'); return; }
+  const rows = [['run_date', 'run_distance_km', 'run_time', 'run_avg_pace', 'split_no', 'split_km', 'split_time', 'split_pace']];
+  runs.forEach(r => {
+    const base = [new Date(r.date).toISOString(), (r.dist / 1000).toFixed(3), fmtTime(r.time), fmtPace(r.time / (r.dist / 1000))];
+    if (!r.splits.length) rows.push([...base, '', '', '', '']);
+    r.splits.forEach(s => rows.push([...base, s.n + (s.partial ? '*' : ''), (s.d / 1000).toFixed(3), fmtTime(s.t), fmtPace(s.t / (s.d / 1000))]));
+  });
+  download('1k-runner-history.csv', rows.map(r => r.join(',')).join('\n'), 'text/csv');
+};
+
+/* ---------- settings ---------- */
+function loadSettingsUI() {
+  $('#sLap').value = S.lap; $('#sCustom').value = S.customLap; $('#customRow').style.display = S.lap === 'custom' ? '' : 'none';
+  $('#sVoice').checked = S.voice; $('#sTimeAnn').value = S.timeAnn; $('#sLang').value = S.lang;
+  $('#sWake').checked = S.wake; $('#sAcc').value = S.maxAcc;
+  $('#sCoach').checked = S.coach; $('#sNudge').value = S.nudge;
+  $('#sRace').value = S.race; $('#sCustomRace').value = S.customRace; $('#customRaceRow').style.display = S.race === 'custom' ? '' : 'none';
+  $('#sG1').value = S.g1; $('#sG2').value = S.g2; $('#sG3').value = S.g3;
+  renderPlanNote();
+}
+$('#sLap').onchange = e => { S.lap = e.target.value; saveS(); loadSettingsUI(); if (!run) render(); };
+$('#sCustom').onchange = e => { S.customLap = Math.max(100, +e.target.value || 1000); saveS(); loadSettingsUI(); if (!run) render(); };
+$('#sCoach').onchange = e => { S.coach = e.target.checked; saveS(); render(); };
+$('#sNudge').onchange = e => { S.nudge = e.target.value; saveS(); };
+$('#sRace').onchange = e => { S.race = e.target.value; saveS(); loadSettingsUI(); render(); };
+['#sCustomRace', '#sG1', '#sG2', '#sG3'].forEach(id => $(id).onchange = e => {
+  const v = +e.target.value; if (!(v > 0)) { loadSettingsUI(); return; }
+  S[{ '#sCustomRace': 'customRace', '#sG1': 'g1', '#sG2': 'g2', '#sG3': 'g3' }[id]] = v; saveS(); loadSettingsUI(); render();
+});
+function renderPlanNote() {
+  const c = raceFromSettings(), { n, z } = zone(c), N = c.d / 1000;
+  const rows = c.tiers.map((g, t) => `${fmtGoal(g)} goal: km 1–${z} ${fmtPace(kmPace(1, c, t))} · km ${z + 1}–${n - z} ${fmtPace(kmPace(z + 1, c, t))} · km ${n - z + 1}–${+N.toFixed(1)} ${fmtPace(kmPace(n, c, t))}`);
+  $('#planNote').innerHTML = `<b>${c.name} plan (pace per km)</b><br>${rows.join('<br>')}<br>Every run starts on the ${fmtGoal(c.tiers[0])} plan. Between km ${Math.ceil(N * 0.5)} and ${Math.floor(N * 0.8)}, if you're within 15 s of the next plan, it moves you up. If you fall well behind after km ${Math.ceil(N * 0.6)}, it steps back down. Changes apply from your next run. Turn the coach off for easy runs.`;
+}
+$('#sVoice').onchange = e => { S.voice = e.target.checked; saveS(); };
+$('#sTimeAnn').onchange = e => { S.timeAnn = e.target.value; saveS(); };
+$('#sLang').onchange = e => { S.lang = e.target.value; saveS(); };
+$('#sWake').onchange = e => { S.wake = e.target.checked; saveS(); if (S.wake && run && run.status === 'running') reqWake(); else if (!S.wake) relWake(); };
+$('#sAcc').onchange = e => { S.maxAcc = e.target.value; saveS(); updateGps(); };
+$('#testVoice').onclick = () => { const v = S.voice; S.voice = true; speak(lapMeters() === 1000 ? 'Kilometre 1. 5 minutes 42 seconds.' : 'Lap 1. 0.5 kilometres. 2 minutes 50 seconds.'); S.voice = v; };
+$('#clearAll').onclick = () => { if (confirm('Delete ALL saved runs? This cannot be undone.')) { LS.del('r1k_runs'); toast('History cleared'); } };
+
+/* ---------- navigation ---------- */
+function show(v) {
+  document.querySelectorAll('.view').forEach(x => x.classList.toggle('on', x.id === 'v-' + v));
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.v === v || (v === 'report' && b.dataset.v === 'history')));
+  if (v === 'history') renderHistory();
+  if (v === 'settings') loadSettingsUI();
+  if (v === 'run') { render(); if (liveMap) setTimeout(() => liveMap.invalidateSize(), 50); }
+}
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => show(b.dataset.v));
+
+/* ---------- ticker & lifecycle ---------- */
+setInterval(() => {
+  if (run && run.status === 'running') {
+    const el = elapsed(run), every = +S.timeAnn;
+    if (every > 0) {
+      const m = Math.floor(el / 60);
+      if (m > 0 && m % every === 0 && m !== run.lastTimeAnn) { run.lastTimeAnn = m; speak(`${sayTime(m * 60)}. ${(run.dist / 1000).toFixed(2)} kilometres.`); }
+    }
+    if (Date.now() - lastSave > 5000) saveActive();
+  }
+  updateGps();
+  if ($('#v-run').classList.contains('on')) render();
+}, 1000);
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') { saveActive(); return; }
+  if (run && run.status === 'running') { startWatch(); reqWake(); }  // re-arm GPS after screen unlock
+  render();
+});
+window.addEventListener('pagehide', saveActive);
+window.addEventListener('beforeunload', e => { if (run) { saveActive(); e.preventDefault(); e.returnValue = ''; } }); // "Leave site?" warning mid-run
+
+// restore an unfinished run (e.g. Android killed the tab or a refresh)
+if (run) {
+  if (!run.race) { run.race = raceFromSettings(); run.tier = run.tier || 0; run.coachKm = run.coachKm || 0; }
+  toast(run.status === 'running' ? 'Run restored — still recording' : 'Paused run restored');
+  if (run.status === 'running') { startWatch(); reqWake(); }
+} else if (navigator.permissions) {
+  navigator.permissions.query({ name: 'geolocation' }).then(p => { if (p.state === 'granted' && !run) startWatch(); }).catch(() => {});
+}
+render();
+
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
